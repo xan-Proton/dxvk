@@ -1,1 +1,39 @@
-.{ .name = .xan_dxvk, .fingerprint = 0xf2481b31f65831af, .version = "0.1.0", .minimum_zig_version = "0.17.1", .paths = .{ "build.zig", "build.zig.zon" } }
+.{
+    .name = .xan_dxvk,
+    .fingerprint = 0xf2481b31f65831af,
+    .version = "0.1.0",
+    .minimum_zig_version = "0.17.1",
+    .dependencies = .{
+        .vulkan = .{
+            .url = "https://github.com/KhronosGroup/Vulkan-Headers/archive/6802bb4733b63ed5efd3adb308a6c885ef180ea1.tar.gz",
+            .hash = "N-V-__8AAGluhwIkfWs_S_i5ctSYH58cXuq_SYTNZ0nVUUlN",
+        },
+        .spirv = .{
+            .url = "https://github.com/KhronosGroup/SPIRV-Headers/archive/04f10f650d514df88b76d25e83db360142c7b174.tar.gz",
+            .hash = "N-V-__8AAL3WPACjJ68w-42pC9p4-xZRqOcpR2i6CYOMfMK7",
+        },
+        .dxbc = .{
+            .url = "https://github.com/doitsujin/dxbc-spirv/archive/2ecf5bc90a18faf8ed54d2e54f5bb973fdfc445f.tar.gz",
+            .hash = "N-V-__8AAHhEJwCecrS-sL5dHLEgQ_t8jF62X3Z1Rw2Er68o",
+        },
+        .display = .{
+            .url = "https://github.com/doitsujin/libdisplay-info/archive/e31831929007a7b46c4150a43597a2ba73d0db76.tar.gz",
+            .hash = "N-V-__8AANO4DQC_gUjrfmDXJuxQ3Sgx2450BEgyvbUnNxlO",
+        },
+        .spirv_dxbc = .{
+            .url = "https://github.com/KhronosGroup/SPIRV-Headers/archive/c8ad050fcb29e42a2f57d9f59e97488f465c436d.tar.gz",
+            .hash = "N-V-__8AAIaxOgCWjmK81PXlcxLOeffVz_5F6xFO5Sv3Aq6l",
+        },
+    },
+    .paths = .{
+        "build.zig",
+        "build.zig.zon",
+        "build",
+        "BUILD-ZIG.md",
+        "src",
+        "include",
+        "version.h.in",
+        "buildenv.h.in",
+        "LICENSE",
+    },
+}

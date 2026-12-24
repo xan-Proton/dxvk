@@ -1,14 +1,14 @@
-# Zig build interface
+# Native Zig build
 
-Requires Zig 0.17.1, Meson, Ninja and the project's existing cross compiler and shader tools. This stage keeps Meson underneath the Zig entry point.
+Requires Zig 0.17.1, glslang and Python 3. Build the x86-64 Windows D3D11 and DXGI DLLs directly.
 
-```sh
-zig build configure -Dcross-file=build-win64.txt -Dconfigure-arg=-Dbuildtype=release
-zig build -Djobs=4
-zig build test
-zig build install --prefix ./zig-out
-```
+    zig build --release=fast -j4
+    zig fmt --check build.zig build.zig.zon build/
 
-Use -Dbuild-dir to choose an existing out-of-tree build. Configuration is explicit. Repeat -Dconfigure-arg for Meson setup options. Cross compilation still requires the pinned headers, nested projects and shader tools from the existing DXVK build. Meson install stages under Zig's installation prefix as a DESTDIR.
+Zig compiles C and C++, generates shader headers, compiles Windows resources, applies DLL exports and links the DLLs. Meson and Ninja are not invoked. Vulkan-Headers, SPIRV-Headers, DXBC-SPIRV and libdisplay-info use exact revisions and content hashes in build.zig.zon. Their Git submodules are not needed by this build.
 
-Validated build graph configuration with zig build -h. Windows DLL compilation through this adapter remains unverified. Native Zig migration still needs the DXBC-SPIRV library, shader code generation, DLL exports, headers and both supported architectures.
+The shader compiler and monitor-name table generator remain code generators. Pass -Dpnp-ids=/path/to/pnp.ids to include monitor vendor names from hwdata. Otherwise the upstream generator emits its valid empty lookup table. Review build/sources.zig and build/shaders.zig on rebases.
+
+Outputs are zig-out/bin/d3d11.dll and dxgi.dll with corresponding debug and import files. Zig supplies the C++ runtime. Only x86-64 D3D11/DXGI has been validated. Other API DLLs and architectures remain outside this native build.
+
+The native pair passed D3D11 shader rendering and 180 presentations on Wine's Wayland driver with the Zig-built Wine Unix components. This is offline validation. No installed Steam runtime was replaced.

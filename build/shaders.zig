@@ -1,0 +1,26 @@
+pub const dxvk = &[_][]const u8{
+    "src/dxvk/shaders/dxvk_cursor_vert.vert",
+    "src/dxvk/shaders/dxvk_cursor_frag.frag",
+    "src/dxvk/shaders/dxvk_dummy_frag.frag",
+    "src/dxvk/shaders/dxvk_mipgen.comp",
+    "src/dxvk/shaders/dxvk_present_frag.frag",
+    "src/dxvk/shaders/dxvk_present_frag_blit.frag",
+    "src/dxvk/shaders/dxvk_present_frag_ms.frag",
+    "src/dxvk/shaders/dxvk_present_frag_ms_blit.frag",
+    "src/dxvk/shaders/dxvk_present_vert.vert",
+    "src/dxvk/hud/shaders/hud_chunk_frag_background.frag",
+    "src/dxvk/hud/shaders/hud_chunk_frag_visualize.frag",
+    "src/dxvk/hud/shaders/hud_chunk_vert_background.vert",
+    "src/dxvk/hud/shaders/hud_chunk_vert_visualize.vert",
+    "src/dxvk/hud/shaders/hud_frame_time_eval.comp",
+    "src/dxvk/hud/shaders/hud_graph_frag.frag",
+    "src/dxvk/hud/shaders/hud_graph_vert.vert",
+    "src/dxvk/hud/shaders/hud_text_frag.frag",
+    "src/dxvk/hud/shaders/hud_text_vert.vert",
+};
+pub const d3d11 = &[_][]const u8{
+    "src/d3d11/shaders/d3d11_video_blit_frag.frag",
+    "src/d3d11/shaders/d3d11_video_blit_vert.vert",
+    "src/d3d11/shaders/d3d11_composition_frag.frag",
+    "src/d3d11/shaders/d3d11_composition_vert.vert",
+};
