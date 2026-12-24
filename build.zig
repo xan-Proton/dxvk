@@ -22,14 +22,14 @@ pub fn build(b: *std.Build) void {
     const di = b.createModule(.{ .target = target, .optimize = optimize, .link_libc = true });
     di.addIncludePath(display.path(b, "include"));
     di.addIncludePath(display);
-    di.addCSourceFiles(.{ .root = display, .files = sources.display, .flags = &.{ "-std=c11", "-D_POSIX_C_SOURCE=200809L", "-Dstatic_array=static" } });
+    di.addCSourceFiles(.{ .root = display, .files = sources.display, .flags = &.{ "-std=c11", "-fwrapv", "-fno-strict-aliasing", "-D_POSIX_C_SOURCE=200809L", "-Dstatic_array=static" } });
     const pnp = b.addSystemCommand(&.{"python3"});
     pnp.addFileArg(display.path(b, "tool/gen-search-table.py"));
     const pnp_file = b.option([]const u8, "pnp-ids", "Optional hwdata pnp.ids for monitor vendor names");
     if (pnp_file) |file| pnp.addFileArg(.{ .cwd_relative = b.pathResolve(&.{file}) });
     const table = pnp.addOutputFileArg("pnp-id-table.c");
     pnp.addArg("pnp_id_table");
-    di.addCSourceFile(.{ .file = table, .flags = &.{"-std=c11"} });
+    di.addCSourceFile(.{ .file = table, .flags = &.{ "-std=c11", "-fwrapv", "-fno-strict-aliasing" } });
     const display_lib = b.addLibrary(.{ .name = "display-info", .root_module = di });
 
     const base = b.createModule(.{ .target = target, .optimize = optimize, .link_libc = true, .link_libcpp = true });
@@ -45,7 +45,7 @@ pub fn build(b: *std.Build) void {
     const common = b.addLibrary(.{ .name = "dxvk", .root_module = base });
 
     const compiler_module = b.createModule(.{ .target = target, .optimize = optimize, .link_libc = true, .link_libcpp = true });
-    compiler_module.addCSourceFiles(.{ .root = dxbc, .files = sources.dxbc, .flags = &.{ "-std=c++17", "-DDXBC_SPV_ENABLE_SM3", "-DDXBC_SPV_ENABLE_SM5", "-DDXBC_SPV_ENABLE_SPIRV" } });
+    compiler_module.addCSourceFiles(.{ .root = dxbc, .files = sources.dxbc, .flags = &.{ "-std=c++17", "-fwrapv", "-fno-strict-aliasing", "-DDXBC_SPV_ENABLE_SM3", "-DDXBC_SPV_ENABLE_SM5", "-DDXBC_SPV_ENABLE_SPIRV" } });
     const compiler = b.addLibrary(.{ .name = "dxbc_spv", .root_module = compiler_module });
     inline for (.{ "dxgi", "d3d11" }) |name| {
         const module = b.createModule(.{ .target = target, .optimize = optimize, .link_libc = true, .link_libcpp = true });
@@ -84,7 +84,22 @@ fn configure(b: *std.Build, module: *std.Build.Module, vk: std.Build.LazyPath, s
 }
 
 fn addSources(module: *std.Build.Module, root: std.Build.LazyPath, files: []const []const u8) void {
-    for (files) |file| module.addCSourceFile(.{ .file = root.path(module.owner, file), .flags = if (std.mem.endsWith(u8, file, ".c")) &.{} else &.{ "-std=c++17", "-msse3", "-Wno-microsoft-exception-spec" } });
+    for (files) |file| {
+        const flags: []const []const u8 = if (std.mem.endsWith(u8, file, ".c"))
+            &.{ "-fwrapv", "-fno-strict-aliasing" }
+        else
+            &.{
+                "-std=c++17",
+                "-fwrapv",
+                "-fno-strict-aliasing",
+                "-msse3",
+                "-Wno-microsoft-exception-spec",
+            };
+        module.addCSourceFile(.{
+            .file = root.path(module.owner, file),
+            .flags = flags,
+        });
+    }
 }
 
 fn addShaders(b: *std.Build, module: *std.Build.Module, files: []const []const u8) void {
