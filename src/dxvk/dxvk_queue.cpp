@@ -1,6 +1,8 @@
 #include "dxvk_device.h"
 #include "dxvk_queue.h"
 
+#include "../dxvk/xan_trace.h"
+
 namespace dxvk {
   
   DxvkSubmissionQueue::DxvkSubmissionQueue(DxvkDevice* device, const DxvkQueueCallback& callback)
@@ -154,10 +156,12 @@ namespace dxvk {
           m_callback(true);
 
         if (entry.submit.cmdList != nullptr) {
+          xan::Timer timer(xan::Submit);
           status = entry.submit.cmdList->submit(
             m_semaphores, m_timelines);
           entry.timelines = m_timelines;
         } else if (entry.present.presenter != nullptr) {
+          xan::Timer timer(xan::QueuePresent);
           status = entry.present.presenter->presentImage(entry.present.frameId,
             entry.present.latencyFrameId, entry.present.rects.size(),
             entry.present.rects.data());

@@ -10,6 +10,8 @@ constexpr static uint32_t MinFlushIntervalUs = 750;
 constexpr static uint32_t IncFlushIntervalUs = 250;
 constexpr static uint32_t MaxPendingSubmits  = 6;
 
+#include "../dxvk/xan_trace.h"
+
 namespace dxvk {
   
   D3D11ImmediateContext::D3D11ImmediateContext(
@@ -289,6 +291,7 @@ namespace dxvk {
           D3D11_MAP                   MapType,
           UINT                        MapFlags,
           D3D11_MAPPED_SUBRESOURCE*   pMappedResource) {
+    xan::count(xan::MapCall);
     D3D10DeviceLock lock = LockContext();
 
     if (unlikely(!pResource))
@@ -881,6 +884,7 @@ namespace dxvk {
           uint64_t                          SequenceNumber,
           D3D11_MAP                         MapType,
           UINT                              MapFlags) {
+    xan::Timer timer(xan::Resource);
     // Determine access type to wait for based on map mode
     DxvkAccess access = MapType == D3D11_MAP_READ
       ? DxvkAccess::Write
@@ -1083,6 +1087,7 @@ namespace dxvk {
           GpuFlushType                FlushType,
           HANDLE                      hEvent,
           BOOL                        Synchronize) {
+    xan::Timer timer(xan::Flush);
     // Exit early if there's nothing to do
     if (!GetPendingCsChunks() && !hEvent) {
       if (Synchronize)

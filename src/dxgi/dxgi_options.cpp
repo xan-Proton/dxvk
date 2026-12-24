@@ -219,6 +219,7 @@ namespace dxvk {
 
     // We don't support dcomp swapchains and some games may rely on them failing on creation
     this->enableDummyCompositionSwapchain = config.getOption<bool>("dxgi.enableDummyCompositionSwapchain", false);
+    this->deferInitialFullscreen = config.getOption<bool>("dxgi.deferInitialFullscreen", false);
 
     // Expose Nvidia GPUs properly if NvAPI is enabled in environment
     this->hideNvidiaGpu = !isNvapiEnabled();
@@ -235,7 +236,14 @@ namespace dxvk {
     this->hideAmdGpu = config.getOption<Tristate>("dxgi.hideAmdGpu", Tristate::Auto) == Tristate::True;
     this->hideIntelGpu = config.getOption<Tristate>("dxgi.hideIntelGpu", Tristate::Auto) == Tristate::True;
 
-    this->enableHDR = config.getOption<bool>("dxgi.enableHDR", env::getEnvVar("DXVK_HDR") == "1");
+    const std::string hdr = env::getEnvVar("DXVK_HDR");
+    bool enableHdrDefault = hdr == "1";
+#ifdef _WIN32
+    // Wine reports the active output state; HDR10 also needs surface support.
+    enableHdrDefault |= hdr.empty();
+#endif
+    this->enableHDR = config.getOption<bool>("dxgi.enableHDR", enableHdrDefault)
+                  && env::getEnvVar("DXVK_NO_HDR") != "1";
 
     bool enableUe4Workarounds = config.getOption<bool>("dxgi.enableUe4Workarounds", false);
 

@@ -4,6 +4,8 @@
 #include "d3d11_context_def.h"
 #include "d3d11_context_imm.h"
 
+#include "../dxvk/xan_trace.h"
+
 namespace dxvk {
 
   template<typename ContextType>
@@ -973,6 +975,7 @@ namespace dxvk {
     const void*                             pSrcData,
           UINT                              SrcRowPitch,
           UINT                              SrcDepthPitch) {
+    xan::Timer timer(xan::Upload);
     if (IsDeferred && unlikely(pDstBox != nullptr) && unlikely(!m_parent->GetOptions()->exposeDriverCommandLists)) {
       // If called from a deferred context and native command list support is not
       // exposed, we need to apply the destination box to the source pointer. This
@@ -1015,6 +1018,7 @@ namespace dxvk {
           UINT                              SrcRowPitch,
           UINT                              SrcDepthPitch,
           UINT                              CopyFlags) {
+    xan::Timer timer(xan::Upload);
     UpdateResource(pDstResource, DstSubresource, pDstBox,
       pSrcData, SrcRowPitch, SrcDepthPitch, CopyFlags);
   }
@@ -2350,6 +2354,10 @@ namespace dxvk {
     }
 
     if (BlendFactor != nullptr) {
+      if (!IsDeferred && !std::memcmp(m_state.om.blendFactor, BlendFactor, sizeof(FLOAT)*4)) {
+        xan::count(xan::BlendSkip);
+        return;
+      }
       for (uint32_t i = 0; i < 4; i++)
         m_state.om.blendFactor[i] = BlendFactor[i];
 
@@ -2513,14 +2521,15 @@ namespace dxvk {
     for (uint32_t i = 0; i < NumViewports; i++) {
       const D3D11_VIEWPORT& vp = m_state.rs.viewports[i];
 
-      dirty |= vp.TopLeftX != pViewports[i].TopLeftX
-            || vp.TopLeftY != pViewports[i].TopLeftY
-            || vp.Width    != pViewports[i].Width
-            || vp.Height   != pViewports[i].Height
-            || vp.MinDepth != pViewports[i].MinDepth
-            || vp.MaxDepth != pViewports[i].MaxDepth;
-      
-      m_state.rs.viewports[i] = pViewports[i];
+      // The state is six contiguous floats. Compare the full representation
+      // once, including signed zero, and avoid re-storing unchanged state.
+      static_assert(sizeof(vp) == 6 * sizeof(FLOAT));
+      if (std::memcmp(&vp, &pViewports[i], sizeof(vp))) {
+        m_state.rs.viewports[i] = pViewports[i];
+        dirty = true;
+      } else {
+        xan::count(xan::ViewSkip);
+      }
     }
 
     if (dirty)
@@ -2545,12 +2554,13 @@ namespace dxvk {
        && pRects[i].right  >= pRects[i].left) {
         const D3D11_RECT& sr = m_state.rs.scissors[i];
 
-        dirty |= sr.top    != pRects[i].top
-              || sr.left   != pRects[i].left
-              || sr.bottom != pRects[i].bottom
-              || sr.right  != pRects[i].right;
-
-        m_state.rs.scissors[i] = pRects[i];
+        static_assert(sizeof(sr) == 4 * sizeof(LONG));
+        if (std::memcmp(&sr, &pRects[i], sizeof(sr))) {
+          m_state.rs.scissors[i] = pRects[i];
+          dirty = true;
+        } else {
+          xan::count(xan::ScissorSkip);
+        }
       }
     }
 
@@ -3797,12 +3807,13 @@ namespace dxvk {
           UINT                              Offset,
           UINT                              Stride) {
     if (pBuffer) {
-      VkDeviceSize offset = Offset;
-      VkDeviceSize length = pBuffer->GetRemainingSize(Offset);
+      // Offset and D3D11_BUFFER_DESC::ByteWidth are UINTs. Keep the
+      // command compact and widen only at the Vulkan interface.
+      const UINT length = UINT(pBuffer->GetRemainingSize(Offset));
 
       EmitCs([
         cSlotId       = Slot,
-        cBufferOffset = offset,
+        cBufferOffset = Offset,
         cBufferLength = length,
         cStride       = Stride
       ] (DxvkContext* ctx) mutable {
@@ -3851,11 +3862,12 @@ namespace dxvk {
         ? VK_INDEX_TYPE_UINT16
         : VK_INDEX_TYPE_UINT32;
 
-      VkDeviceSize offset = Offset;
-      VkDeviceSize length = pBuffer->GetRemainingSize(Offset);
+      // Offset and D3D11_BUFFER_DESC::ByteWidth are UINTs. Keep the
+      // command compact and widen only at the Vulkan interface.
+      const UINT length = UINT(pBuffer->GetRemainingSize(Offset));
 
       EmitCs([
-        cBufferOffset = offset,
+        cBufferOffset = Offset,
         cBufferLength = length,
         cIndexType    = indexType
       ] (DxvkContext* ctx) mutable {

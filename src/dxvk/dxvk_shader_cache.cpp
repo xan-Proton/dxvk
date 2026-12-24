@@ -5,6 +5,8 @@
 
 #include "../util/util_time.h"
 
+#include "../dxvk/xan_trace.h"
+
 namespace dxvk {
 
   DxvkShaderCache::Instance DxvkShaderCache::s_instance;
@@ -30,6 +32,7 @@ namespace dxvk {
   Rc<DxvkIrShader> DxvkShaderCache::lookupShader(
     const std::string&                name,
     const DxvkIrShaderCreateInfo&     options) {
+    xan::Timer timer(xan::CacheRead);
     if (!ensureStatus(Status::OpenReadWrite))
       return nullptr;
 
@@ -40,6 +43,7 @@ namespace dxvk {
     auto entry = m_lut.find(k);
 
     if (entry == m_lut.end()) {
+      xan::count(xan::Miss);
       if (Logger::logLevel() <= LogLevel::Debug)
         Logger::debug(str::format("Shader cache miss: ", name));
 
@@ -66,6 +70,7 @@ namespace dxvk {
       m_status.store(Status::OpenWriteOnly);
     }
 
+    xan::count(shader ? xan::Hit : xan::Miss);
     return shader;
   }
 
@@ -313,6 +318,7 @@ namespace dxvk {
 
 
   bool DxvkShaderCache::writeShaderToCache(DxvkIrShader& shader) {
+    xan::Timer timer(xan::CacheWrite);
     auto entry = writeShaderBinary(m_binFile, shader);
 
     if (!entry)
@@ -482,22 +488,25 @@ namespace dxvk {
     while (!stop) {
       std::unique_lock lock(m_writeMutex);
 
-      m_writeCond.wait(lock, [this] {
-        return !m_writeQueue.empty();
-      });
+      auto pending = [this] { return !m_writeQueue.empty(); };
+      // Keep batching during bursts. Persist the last partial batch after
+      // a quiet period even if process exit never runs the destructor.
+      if (localQueue.empty())
+        m_writeCond.wait(lock, pending);
+      else
+        m_writeCond.wait_for(lock, std::chrono::seconds(2), pending);
 
-      auto entry = std::move(m_writeQueue.front());
-      m_writeQueue.pop();
-
-      lock.unlock();
-
-      stop = !entry;
-      bool drain = stop;
-
-      if (entry) {
-        localQueue.push_back(std::move(entry));
-        drain = localQueue.size() == localQueue.capacity();
+      bool drain = true;
+      if (pending()) {
+        auto entry = std::move(m_writeQueue.front());
+        m_writeQueue.pop();
+        stop = !entry;
+        if (entry) {
+          localQueue.push_back(std::move(entry));
+          drain = localQueue.size() == localQueue.capacity();
+        }
       }
+      lock.unlock();
 
       if (drain) {
         std::unique_lock fileLock(m_fileMutex);

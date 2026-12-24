@@ -1,5 +1,7 @@
 #include "dxvk_cs.h"
 
+#include "../dxvk/xan_trace.h"
+
 namespace dxvk {
   
   DxvkCsChunk::DxvkCsChunk() {
@@ -18,6 +20,7 @@ namespace dxvk {
 
 
   void DxvkCsChunk::executeAll(DxvkContext* ctx) {
+    xan::Timer timer(xan::Chunk);
     auto cmd = m_head;
     
     if (m_flags.test(DxvkCsChunkFlag::SingleUse)) {

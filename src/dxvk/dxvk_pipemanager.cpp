@@ -3,6 +3,8 @@
 #include "dxvk_device.h"
 #include "dxvk_pipemanager.h"
 
+#include "../dxvk/xan_trace.h"
+
 namespace dxvk {
   
   DxvkPipelineWorkers::DxvkPipelineWorkers(
@@ -161,6 +163,7 @@ namespace dxvk {
           break;
       }
 
+      xan::Timer timer(xan::Pipeline);
       if (entry.pipelineLibrary) {
         entry.pipelineLibrary->compilePipeline();
       } else if (entry.graphicsPipeline) {

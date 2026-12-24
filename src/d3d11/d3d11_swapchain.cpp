@@ -9,6 +9,8 @@
 #include <d3d11_composition_vert.h>
 #include <d3d11_composition_frag.h>
 
+#include "../dxvk/xan_trace.h"
+
 namespace dxvk {
 
   static uint16_t MapGammaControlPoint(float x) {
@@ -275,6 +277,7 @@ namespace dxvk {
       return hr;
     }
 
+    auto start = xan::enabled ? xan::now() : 0;
     try {
       hr = PresentImage(SyncInterval, pPresentParameters);
     } catch (const DxvkError& e) {
@@ -287,6 +290,8 @@ namespace dxvk {
     // applications using the semaphore may deadlock. This works because
     // we do not increment the frame ID in those situations.
     SyncFrameLatency();
+    if (xan::enabled)
+      xan::frame(this, start, hr, m_device->getStatCounters());
     return hr;
   }
 
@@ -458,7 +463,10 @@ namespace dxvk {
     PresenterSync sync;
     Rc<DxvkImage> backBuffer;
 
-    VkResult status = m_presenter->acquireNextImage(sync, backBuffer);
+    VkResult status;
+    { xan::Timer timer(xan::Acquire);
+      status = m_presenter->acquireNextImage(sync, backBuffer);
+    }
 
     if (status < 0)
       return E_FAIL;
@@ -711,6 +719,7 @@ namespace dxvk {
 
 
   void D3D11SwapChain::SyncFrameLatency() {
+    xan::Timer timer(xan::FrameWait);
     // Wait for the sync event so that we respect the maximum frame latency
     m_frameLatencySignal->wait(m_frameId - GetActualFrameLatency());
 
